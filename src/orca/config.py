@@ -58,6 +58,10 @@ class LocalSettings:
     verifier_route: str = "orca-local-verifier"
     coder_model: str = "qwen3.6:35b-a3b"
     verifier_model: str = "gemma4:12b"
+    connection_mode: str = "local"
+    mcp_host: str = "127.0.0.1"
+    mcp_port: int = 8765
+    remote_mcp_url: str = ""
 
     def max_local_lora_params_b(self) -> float:
         """Conservative local MLX LoRA parameter cap based on host unified memory."""
@@ -171,7 +175,7 @@ def load_local_settings(workspace: Path) -> LocalSettings:
         for field_name in asdict(settings):
             if field_name in raw and raw[field_name] is not None:
                 val = raw[field_name]
-                if field_name in {"unified_memory_gb", "max_loaded_models"}:
+                if field_name in {"unified_memory_gb", "max_loaded_models", "mcp_port"}:
                     try:
                         setattr(settings, field_name, int(val))
                     except (TypeError, ValueError):

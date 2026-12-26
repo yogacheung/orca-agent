@@ -16,3 +16,7 @@ coder_route: orca-local-coder
 verifier_route: orca-local-verifier
 coder_model: qwen3.6:35b-a3b
 verifier_model: gemma4:12b
+connection_mode: local
+mcp_host: 127.0.0.1
+mcp_port: 8765
+remote_mcp_url: ""

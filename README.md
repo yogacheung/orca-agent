@@ -34,6 +34,10 @@ PYTHONPATH=src python3 -m orca.cli verify T-001 --dry-run
 # 6. Tier 1 Trace2Skill distillation & Tier 3 MLX LoRA dry-run
 PYTHONPATH=src python3 -m orca.cli distill --skill orca-delegate --dry-run
 PYTHONPATH=src python3 -m orca.cli train --base mlx-community/gemma-4-12b-it-4bit --dry-run
+
+# 7. Connect from another Antigravity IDE (home LAN via SSH tunnel or outside via HTTPS)
+PYTHONPATH=src python3 -m orca.cli connect-config --mode ssh
+PYTHONPATH=src python3 -m orca.cli connect-config --mode remote --url "<your-https-url>/mcp"
 ```
 
-See [PLAN.md](PLAN.md) for the full v2.0 blueprint and [AUDIT_REPORT.md](AUDIT_REPORT.md) for the architectural audit.
+See [PLAN.md](PLAN.md) for the v2.0 blueprint, [AUDIT_REPORT.md](AUDIT_REPORT.md) for the architectural audit, and [docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md) for local, LAN, SSH-tunnel, and remote HTTPS setup.

@@ -17,6 +17,7 @@ from orca.config import (
     load_local_settings,
     write_local_settings,
 )
+from orca.mcp_http import build_antigravity_connect_config, generate_mcp_token, serve_http_forever
 from orca.mcp_server import OrcaMCPServer
 from orca.runner import dispatch_local_worker
 from orca.task_queue import ensure_ops_dirs, list_tasks
@@ -115,6 +116,18 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("budget", help="Audit Antigravity 20K customization budget and flat rules.")
     sub.add_parser("status", help="Show ops/ task queue counts and budget health.")
+    sub.add_parser("doctor", help="Check local.yaml, budget, and remote connectivity readiness.")
+
+    p_srv = sub.add_parser("serve", help="Run Streamable HTTP MCP server for LAN/remote Antigravity IDEs.")
+    p_srv.add_argument("--host", default=None, help="Bind address (defaults to config/local.yaml mcp_host).")
+    p_srv.add_argument("--port", type=int, default=None, help="Bind port (defaults to config/local.yaml mcp_port).")
+    p_srv.add_argument("--token-env", default="ORCA_MCP_TOKEN", help="Env var holding Bearer token.")
+    p_srv.add_argument("--read-only", action="store_true", help="Restrict remote clients to read-only tools.")
+    p_srv.add_argument("--generate-token", action="store_true", help="Print a fresh 32-byte Bearer token and exit.")
+
+    p_cc = sub.add_parser("connect-config", help="Print Antigravity IDE mcp_config.json for local/ssh/lan/remote.")
+    p_cc.add_argument("--mode", choices=["local", "ssh", "lan", "remote"], default="local")
+    p_cc.add_argument("--url", default=None, help="Explicit Streamable HTTP /mcp URL for lan or remote mode.")
 
     p_disp = sub.add_parser("dispatch", help="Dispatch a task to local orca-coder.")
     p_disp.add_argument("task_id")
@@ -186,6 +199,40 @@ def main(argv: list[str] | None = None) -> int:
         server = OrcaMCPServer(workspace)
         rep = audit_workspace_budget(workspace, mcp_schemas=server.enabled_schemas())
         res = {"tasks": list_tasks(workspace), "budget": rep.to_dict()}
+    elif args.command == "doctor":
+        server = OrcaMCPServer(workspace)
+        rep = audit_workspace_budget(workspace, mcp_schemas=server.enabled_schemas())
+        local_cfg = load_local_settings(workspace)
+        res = {
+            "local_yaml_present": (workspace / "config" / "local.yaml").is_file(),
+            "connection_mode": local_cfg.connection_mode,
+            "mcp_bind": f"{local_cfg.mcp_host}:{local_cfg.mcp_port}",
+            "host_ram_gb": local_cfg.unified_memory_gb,
+            "max_local_lora_params_b": local_cfg.max_local_lora_params_b(),
+            "budget_passed": rep.passed,
+            "customization_tokens": rep.total_customization_tokens,
+        }
+    elif args.command == "serve":
+        if args.generate_token:
+            print(generate_mcp_token())
+            return 0
+        local_cfg = load_local_settings(workspace)
+        serve_http_forever(
+            workspace=workspace,
+            host=args.host or local_cfg.mcp_host,
+            port=args.port or local_cfg.mcp_port,
+            token_env=args.token_env,
+            read_only=args.read_only,
+        )
+        return 0
+    elif args.command == "connect-config":
+        local_cfg = load_local_settings(workspace)
+        res = build_antigravity_connect_config(
+            mode=args.mode,
+            url=args.url or (local_cfg.remote_mcp_url or None),
+            ssh_alias=local_cfg.ssh_alias or "<your-ssh-alias>",
+            mcp_port=local_cfg.mcp_port,
+        )
     elif args.command == "dispatch":
         res = dispatch_local_worker(workspace, "coder", args.task_id, args.skills, dry_run=args.dry_run).to_dict()
     elif args.command == "verify":

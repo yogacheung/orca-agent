@@ -177,6 +177,33 @@ class TestOrcaCore(unittest.TestCase):
             self.assertEqual(loaded.max_local_lora_params_b(), 35.0)
             self.assertEqual(loaded.coder_route, "custom-coder")
 
+    def test_http_mcp_security_and_connect_configs(self) -> None:
+        from orca.mcp_http import (
+            build_antigravity_connect_config,
+            generate_mcp_token,
+            validate_bind_security,
+        )
+
+        # Fail closed on non-loopback bind without token
+        with self.assertRaisesRegex(ValueError, "Refusing to bind non-loopback"):
+            validate_bind_security("0.0.0.0", None)
+        with self.assertRaisesRegex(ValueError, "Refusing to bind non-loopback"):
+            validate_bind_security("0.0.0.0", "too-short")
+
+        token = generate_mcp_token()
+        self.assertGreaterEqual(len(token), 32)
+        validate_bind_security("0.0.0.0", token)
+
+        ssh_cfg = build_antigravity_connect_config("ssh", ssh_alias="my-node", mcp_port=8765)
+        self.assertIn("ssh -N -L 4000:127.0.0.1:4000 -L 8765:127.0.0.1:8765 my-node", ssh_cfg["tunnel_command"])
+        self.assertIn("serverUrl", ssh_cfg["mcp_config"]["mcpServers"]["orca-toolbox-remote"])
+
+        remote_cfg = build_antigravity_connect_config("remote", url="https://orca.example.com/mcp")
+        self.assertEqual(
+            remote_cfg["mcp_config"]["mcpServers"]["orca-toolbox-remote"]["serverUrl"],
+            "https://orca.example.com/mcp",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
