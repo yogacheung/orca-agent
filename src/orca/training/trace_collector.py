@@ -11,10 +11,13 @@ from typing import Any
 from orca.task_queue import validate_task_id
 
 _SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"),
     re.compile(r"(?i)(api[_-]?key|token|secret|password)\s*[:=]\s*['\"]?[A-Za-z0-9_\-\.]{12,}['\"]?"),
     re.compile(r"\bsk-[A-Za-z0-9]{16,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{10,}\b"),
     re.compile(r"(?i)Bearer\s+[A-Za-z0-9_\-\.]{16,}"),
 )
 

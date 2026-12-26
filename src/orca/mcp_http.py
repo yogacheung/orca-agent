@@ -5,7 +5,8 @@ Implements MCP Streamable HTTP (`POST /mcp`, `GET /health`, `DELETE /mcp`) using
   - Non-loopback binds refuse to start without a Bearer token (>= 24 chars).
   - Constant-time Bearer token verification (`hmac.compare_digest`).
   - Browser Origin header check via `urllib.parse.urlparse` (DNS-rebinding protection).
-  - 1 MiB request body cap.
+  - Per-IP sliding-window rate limiting (60 req/min default) and 15s socket timeout.
+  - 1 MiB request body cap and minimal unauthenticated /health response.
   - Optional `--read-only` mode restricting exposed/callable tools.
 """
 
@@ -16,19 +17,23 @@ import json
 import os
 import secrets
 import sys
+import threading
+import time
+from collections import defaultdict, deque
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from orca import __version__
 from orca.mcp_server import OrcaMCPServer
 
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 READ_ONLY_TOOLS = {"repo_map", "diff_summary"}
 MAX_BODY_BYTES = 1_048_576  # 1 MiB
 MIN_TOKEN_LEN = 24
+DEFAULT_RATE_LIMIT_PER_MIN = 60
+SOCKET_TIMEOUT_SEC = 15.0
 
 
 def generate_mcp_token() -> str:
@@ -119,7 +124,7 @@ def build_antigravity_connect_config(
 
 
 class StreamableHTTPMCPServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer carrying OrcaMCPServer state and security settings."""
+    """ThreadingHTTPServer carrying OrcaMCPServer state and security controls."""
 
     allow_reuse_address = True
 
@@ -130,16 +135,33 @@ class StreamableHTTPMCPServer(ThreadingHTTPServer):
         bearer_token: str | None = None,
         read_only: bool = False,
         allowed_origins: set[str] | None = None,
+        rate_limit_per_min: int = DEFAULT_RATE_LIMIT_PER_MIN,
     ) -> None:
         self.mcp_server = mcp_server
         self.bearer_token = bearer_token or None
         self.read_only = read_only
         self.allowed_origins = allowed_origins or set()
+        self.rate_limit_per_min = rate_limit_per_min
+        self._rate_lock = threading.Lock()
+        self._rate_buckets: dict[str, deque[float]] = defaultdict(deque)
         super().__init__(server_address, _MCPHTTPHandler)
+
+    def allow_request(self, client_ip: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - 60.0
+        with self._rate_lock:
+            bucket = self._rate_buckets[client_ip]
+            while bucket and bucket[0] < cutoff:
+                bucket.popleft()
+            if len(bucket) >= self.rate_limit_per_min:
+                return False
+            bucket.append(now)
+            return True
 
 
 class _MCPHTTPHandler(BaseHTTPRequestHandler):
     server: StreamableHTTPMCPServer  # type: ignore[assignment]
+    timeout = SOCKET_TIMEOUT_SEC
 
     def log_message(self, format: str, *args: Any) -> None:
         sys.stderr.write(f"[orca-mcp-http] {self.address_string()} - {format % args}\n")
@@ -152,6 +174,13 @@ class _MCPHTTPHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def _check_rate_limit(self) -> bool:
+        client_ip = self.client_address[0] if self.client_address else "unknown"
+        if not self.server.allow_request(client_ip):
+            self._send_json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "Rate limit exceeded"})
+            return False
+        return True
 
     def _check_origin(self) -> bool:
         origin = self.headers.get("Origin")
@@ -181,17 +210,7 @@ class _MCPHTTPHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
-            self._send_json(
-                HTTPStatus.OK,
-                {
-                    "status": "ok",
-                    "server": "orca-toolbox",
-                    "version": __version__,
-                    "transport": "streamable-http",
-                    "auth_enabled": bool(self.server.bearer_token),
-                    "read_only": self.server.read_only,
-                },
-            )
+            self._send_json(HTTPStatus.OK, {"status": "ok"})
             return
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "Use POST /mcp or GET /health"})
 
@@ -199,7 +218,7 @@ class _MCPHTTPHandler(BaseHTTPRequestHandler):
         if self.path != "/mcp":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
             return
-        if not self._check_origin() or not self._check_auth():
+        if not self._check_rate_limit() or not self._check_origin() or not self._check_auth():
             return
         self.send_response(HTTPStatus.NO_CONTENT)
         self.end_headers()
@@ -208,7 +227,7 @@ class _MCPHTTPHandler(BaseHTTPRequestHandler):
         if self.path != "/mcp":
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Endpoint is POST /mcp"})
             return
-        if not self._check_origin() or not self._check_auth():
+        if not self._check_rate_limit() or not self._check_origin() or not self._check_auth():
             return
 
         try:

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from orca.budget import MAX_SKILL_LINES
+from orca.config import validate_skill_name
 from orca.training.trace_collector import load_traces, scrub_secrets
 
 DISTILLED_HEADER = "## Distilled Lessons (Trace2Skill)"
@@ -44,7 +45,8 @@ def distill_to_skill(
     dry_run: bool = False,
 ) -> dict[str, Any]:
     """Patch .agents/skills/<skill_name>/SKILL.md with distilled lessons from traces."""
-    skill_path = workspace / ".agents" / "skills" / skill_name / "SKILL.md"
+    safe_skill = validate_skill_name(skill_name)
+    skill_path = workspace / ".agents" / "skills" / safe_skill / "SKILL.md"
     if not skill_path.is_file():
         raise FileNotFoundError(f"Skill not found: {skill_path}")
 

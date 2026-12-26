@@ -112,6 +112,7 @@ def build_repo_map(
     config: ToolboxConfig | None = None,
 ) -> dict[str, Any]:
     cfg = config or load_toolbox_config(workspace)
+    root_resolved = workspace.resolve()
     start = resolve_safe_path(workspace, rel_root)
     entries: list[str] = []
     truncated = False
@@ -127,7 +128,12 @@ def build_repo_map(
         for child in children:
             if child.name in _SKIP_DIRS:
                 continue
-            rel = str(child.relative_to(workspace))
+            if child.is_symlink():
+                try:
+                    child.resolve().relative_to(root_resolved)
+                except (OSError, ValueError):
+                    continue
+            rel = str(child.relative_to(root_resolved))
             if is_blocked_path(rel, cfg.blocked_path_patterns):
                 continue
             if child.is_dir():

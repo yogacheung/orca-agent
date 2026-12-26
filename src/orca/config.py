@@ -5,11 +5,14 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import socket
 import subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+_SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 DEFAULT_BLOCKED_PATTERNS = (
     ".env",
@@ -19,7 +22,6 @@ DEFAULT_BLOCKED_PATTERNS = (
     "*id_ed25519*",
     "*id_rsa*",
     "config/local.yaml",
-    "config/local.*.yaml",
     "config/litellm-local.yaml",
 )
 
@@ -183,7 +185,6 @@ def load_local_settings(workspace: Path) -> LocalSettings:
                 else:
                     setattr(settings, field_name, str(val))
 
-    # Environment variable overrides take highest precedence
     if os.environ.get("ORCA_LITELLM_URL"):
         settings.litellm_url = os.environ["ORCA_LITELLM_URL"]
     if os.environ.get("OLLAMA_API_BASE"):
@@ -262,6 +263,15 @@ def is_blocked_path(rel_path: str, patterns: list[str] | tuple[str, ...] = DEFAU
         if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(rel_path, pat):
             return True
     return False
+
+
+def validate_skill_name(skill_name: str) -> str:
+    """Validate kebab-case skill name to prevent path traversal under .agents/skills/."""
+    if not _SKILL_NAME_RE.match(skill_name):
+        raise ValueError(
+            f"Invalid skill name '{skill_name}'. Must be lowercase kebab-case (a-z, 0-9, '-')."
+        )
+    return skill_name
 
 
 def resolve_safe_path(workspace: Path, user_path: str) -> Path:

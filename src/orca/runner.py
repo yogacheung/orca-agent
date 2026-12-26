@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from orca.config import load_local_settings
+from orca.config import load_local_settings, validate_skill_name
 from orca.task_queue import find_task_file, move_task, write_escalation
 from orca.worktree import ensure_worktree, get_diff_summary, run_worktree_profile
 
@@ -56,9 +56,10 @@ def load_skills_text(workspace: Path, skill_names: list[str] | None) -> str:
         return ""
     blocks: list[str] = []
     for name in skill_names:
-        skill_path = workspace / ".agents" / "skills" / name / "SKILL.md"
+        safe_name = validate_skill_name(name)
+        skill_path = workspace / ".agents" / "skills" / safe_name / "SKILL.md"
         if skill_path.is_file():
-            blocks.append(f"### Skill: {name}\n{skill_path.read_text(encoding='utf-8')}")
+            blocks.append(f"### Skill: {safe_name}\n{skill_path.read_text(encoding='utf-8')}")
     return "\n\n".join(blocks)
 
 

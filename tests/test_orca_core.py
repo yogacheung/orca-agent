@@ -204,6 +204,39 @@ class TestOrcaCore(unittest.TestCase):
             "https://orca.example.com/mcp",
         )
 
+    def test_security_hardening_git_ref_skill_traversal_and_symlinks(self) -> None:
+        from orca.config import is_blocked_path, validate_skill_name
+        from orca.mcp_http import validate_bind_security
+        from orca.mcp_server import build_repo_map
+        from orca.worktree import validate_git_ref
+
+        for bad_ref in ("--output=/tmp/pwn", "-n", "main..evil", "HEAD;id", ""):
+            with self.assertRaises(ValueError):
+                validate_git_ref(bad_ref)
+        self.assertEqual(validate_git_ref("agent/T-001"), "agent/T-001")
+
+        for bad_skill in ("../../etc", "../secret", "UpperCase", "a/b"):
+            with self.assertRaises(ValueError):
+                validate_skill_name(bad_skill)
+        self.assertEqual(validate_skill_name("orca-kickoff"), "orca-kickoff")
+
+        with self.assertRaises(ValueError):
+            validate_bind_security("", None)
+
+        self.assertTrue(is_blocked_path("config/local.yaml"))
+        self.assertFalse(is_blocked_path("config/local.example.yaml"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            ws.mkdir()
+            outside = Path(tmp) / "outside.txt"
+            outside.write_text("secret", encoding="utf-8")
+            (ws / "safe.py").write_text("x = 1\n", encoding="utf-8")
+            (ws / "escape.txt").symlink_to(outside)
+            rmap = build_repo_map(ws)
+            self.assertIn("safe.py", rmap["entries"])
+            self.assertNotIn("escape.txt", rmap["entries"])
+
 
 if __name__ == "__main__":
     unittest.main()

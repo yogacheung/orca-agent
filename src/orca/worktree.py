@@ -2,12 +2,22 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from orca.config import ToolboxConfig, load_toolbox_config
 from orca.task_queue import validate_task_id
+
+_GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/@^~-]{1,120}$")
+
+
+def validate_git_ref(ref: str) -> str:
+    """Reject git option injection (leading '-') and malformed ref strings."""
+    if not ref or ref.startswith("-") or ".." in ref or not _GIT_REF_RE.match(ref):
+        raise ValueError(f"Invalid or unsafe git ref: '{ref}'")
+    return ref
 
 
 @dataclass(slots=True)
@@ -46,8 +56,8 @@ def is_git_repo(workspace: Path) -> bool:
 def ensure_worktree(workspace: Path, task_id: str, base_branch: str = "HEAD") -> Path:
     """Create or reuse an isolated Git worktree at .worktrees/<task-id> on branch agent/<task-id>."""
     validate_task_id(task_id)
+    validate_git_ref(base_branch)
     if not is_git_repo(workspace):
-        # Fallback cleanly if workspace is not yet initialized as a git repo
         return workspace
 
     wt_dir = workspace / ".worktrees" / task_id
@@ -57,7 +67,6 @@ def ensure_worktree(workspace: Path, task_id: str, base_branch: str = "HEAD") ->
     branch = f"agent/{task_id}"
     wt_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    # Check if branch already exists
     check = _run_git(workspace, ["show-ref", "--verify", f"refs/heads/{branch}"])
     if check.returncode == 0:
         proc = _run_git(workspace, ["worktree", "add", str(wt_dir), branch])
@@ -145,9 +154,10 @@ def get_diff_summary(
     if not is_git_repo(workspace):
         return {"is_git_repo": False, "stat": "", "diff": "(not a git repository)"}
 
-    range_args = [f"{base}...{branch}"] if branch else []
-    stat_proc = _run_git(workspace, ["diff", "--stat", *range_args])
-    diff_proc = _run_git(workspace, ["diff", "--unified=2", *range_args])
+    safe_base = validate_git_ref(base)
+    range_args = [f"{safe_base}...{validate_git_ref(branch)}"] if branch else []
+    stat_proc = _run_git(workspace, ["diff", "--stat", *range_args, "--"])
+    diff_proc = _run_git(workspace, ["diff", "--unified=2", *range_args, "--"])
 
     diff_text = diff_proc.stdout.strip()
     truncated = False
