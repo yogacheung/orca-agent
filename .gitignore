@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Orca local runtime & training artifacts
+traces/
+.worktrees/
+adapters/
+fused_models/
+*.gguf
+*.safetensors
+.orca_state.json
+
+# OS / Editor
+.DS_Store
+.env
+.env.*

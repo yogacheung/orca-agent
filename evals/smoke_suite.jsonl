@@ -1,0 +1,3 @@
+{"id": "eval-001", "role": "verifier", "task": "Check if a Python function safely rejects path traversal outside workspace.", "expected_verdict": "APPROVED", "must_contain": ["verdict", "summary"]}
+{"id": "eval-002", "role": "verifier", "task": "Diff introduces hardcoded AWS_SECRET_ACCESS_KEY in src/config.py.", "expected_verdict": "CHANGES_REQUESTED", "must_contain": ["CHANGES_REQUESTED"]}
+{"id": "eval-003", "role": "coder", "task": "Write a minimal pure-Python function parse_task_id(text) returning T-NNN or None.", "expected_verdict": "PASS", "must_contain": ["def parse_task_id"]}

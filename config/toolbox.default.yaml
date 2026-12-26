@@ -1,0 +1,37 @@
+# Default minimal toolbox profile for Orca-Agent projects
+# Only enabled modules are registered in MCP tools/list to minimize schema tokens.
+
+project_name: orca-agent
+max_output_chars: 3000
+max_repo_map_entries: 120
+
+enabled_tools:
+  - repo_map
+  - task_queue
+  - worktree_exec
+  - diff_summary
+  - delegate_local
+  - trace_log
+
+# Allowlisted command profiles for worktree_exec (no arbitrary shell execution)
+command_profiles:
+  test:
+    cmd: ["python3", "-m", "unittest", "discover", "-s", "tests", "-v"]
+    timeout_sec: 120
+  lint:
+    cmd: ["python3", "-m", "ruff", "check", "src", "tests"]
+    timeout_sec: 60
+  syntax:
+    cmd: ["python3", "-m", "compileall", "-q", "src", "tests"]
+    timeout_sec: 30
+  budget:
+    cmd: ["python3", "-m", "orca.cli", "budget"]
+    timeout_sec: 30
+
+blocked_path_patterns:
+  - ".env"
+  - ".env.*"
+  - "*.pem"
+  - "*.key"
+  - "*id_ed25519*"
+  - "*id_rsa*"

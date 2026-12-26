@@ -1,0 +1,51 @@
+# Drop-in LiteLLM routes for Orca-Agent
+# Merge into your local LiteLLM gateway config.yaml
+#
+# Recommended Ollama environment on 32GB Mac mini (M6):
+#   OLLAMA_BACKEND=mlx
+#   OLLAMA_MAX_LOADED_MODELS=1
+#   OLLAMA_KEEP_ALIVE=3m
+#   OLLAMA_CONTEXT_LENGTH=32768
+#   OLLAMA_API_BASE=http://localhost:11434
+#   MLX_API_BASE=http://localhost:8080/v1
+
+model_list:
+  # Primary local coding worker — ZERO paid cloud fallback (hard circuit breaker)
+  - model_name: orca-local-coder
+    litellm_params:
+      model: ollama_chat/qwen3.6:35b-a3b
+      api_base: os.environ/OLLAMA_API_BASE
+      temperature: 0.15
+      timeout: 300
+
+  # Secondary local coding fallback (lighter MoE, ~19GB)
+  - model_name: orca-local-coder-fallback
+    litellm_params:
+      model: ollama_chat/qwen3-coder:30b
+      api_base: os.environ/OLLAMA_API_BASE
+      temperature: 0.15
+      timeout: 300
+
+  # Primary local verifier, diff auditor, and triage worker (~8-9GB)
+  - model_name: orca-local-verifier
+    litellm_params:
+      model: ollama_chat/gemma4:12b
+      api_base: os.environ/OLLAMA_API_BASE
+      temperature: 0.05
+      timeout: 180
+
+  # Optional fine-tuned MLX LoRA specialist served locally via mlx_lm.server
+  - model_name: orca-local-specialist
+    litellm_params:
+      model: openai/orca-gemma4-12b-lora
+      api_base: os.environ/MLX_API_BASE
+      api_key: local-mlx
+      temperature: 0.1
+      timeout: 180
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 1
+  fallbacks:
+    - {"orca-local-coder": ["orca-local-coder-fallback"]}
+    # NO cloud Pro/Neon fallback on orca-local-* routes.

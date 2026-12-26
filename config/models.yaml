@@ -1,0 +1,43 @@
+# Local model profiles and 32GB Apple Silicon memory budgets
+
+hardware:
+  host: localhost
+  unified_memory_gb: 32
+  safe_peak_gb: 27.5
+  ollama_url: http://127.0.0.1:11434
+  litellm_url: http://127.0.0.1:4000
+  ollama_backend: mlx
+  max_loaded_models: 1
+
+roles:
+  coder:
+    route: orca-local-coder
+    base_model: qwen3.6:35b-a3b
+    est_ram_gb: 21.5
+    num_ctx: 32768
+    temperature: 0.15
+    max_retries: 3
+    lora_local_supported: false   # Use Tier 1 Trace2Skill + Tier 2 Modelfile locally; cloud GPU for LoRA
+
+  verifier:
+    route: orca-local-verifier
+    base_model: gemma4:12b
+    est_ram_gb: 8.5
+    num_ctx: 32768
+    temperature: 0.05
+    max_retries: 2
+    lora_local_supported: true    # Fits comfortably in 32GB unified memory via mlx-lm 4-bit QLoRA
+
+  micro_specialist:
+    route: orca-local-specialist
+    base_model: mlx-community/gemma-4-12b-it-4bit
+    est_ram_gb: 9.0
+    num_ctx: 16384
+    temperature: 0.1
+    lora_local_supported: true
+    lora_defaults:
+      iters: 400
+      batch_size: 1
+      num_layers: 16
+      learning_rate: 1e-4
+      min_approved_traces: 150

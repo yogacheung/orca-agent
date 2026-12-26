@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "orca-toolbox": {
+      "command": "python3",
+      "args": ["-m", "orca.mcp_server", "--workspace", "."],
+      "env": {
+        "PYTHONPATH": "src",
+        "ORCA_LITELLM_URL": "http://127.0.0.1:4000",
+        "ORCA_TOOLBOX_CONFIG": "config/toolbox.default.yaml"
+      },
+      "timeoutSeconds": 300
+    }
+  }
+}
