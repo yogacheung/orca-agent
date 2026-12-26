@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from orca.config import load_local_settings
 from orca.task_queue import find_task_file, move_task, write_escalation
 from orca.worktree import ensure_worktree, get_diff_summary, run_worktree_profile
 
@@ -115,7 +116,12 @@ def dispatch_local_worker(
     if role not in ROLE_ROUTES:
         raise ValueError(f"Unsupported role '{role}'. Expected one of: {', '.join(ROLE_ROUTES)}")
 
-    route = ROLE_ROUTES[role]
+    local_cfg = load_local_settings(workspace)
+    route = {
+        "coder": local_cfg.coder_route,
+        "verifier": local_cfg.verifier_route,
+        "specialist": ROLE_ROUTES["specialist"],
+    }[role]
     found = find_task_file(workspace, task_id)
     if found is None:
         raise FileNotFoundError(f"Task '{task_id}' not found in ops/.")
@@ -160,6 +166,7 @@ def dispatch_local_worker(
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
+                litellm_url=local_cfg.litellm_url,
                 temperature=0.05 if role == "verifier" else 0.15,
             )
             total_tokens += tokens

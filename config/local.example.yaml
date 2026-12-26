@@ -1,0 +1,18 @@
+# Example local machine & gateway settings for Orca-Agent.
+# Copy to `config/local.yaml` (gitignored) or run `python3 -m orca.cli setup --auto`
+# so your personal hostnames, paths, and hardware specs stay local-only.
+
+host: localhost
+ssh_alias: ""
+unified_memory_gb: 32
+litellm_url: http://127.0.0.1:4000
+ollama_url: http://127.0.0.1:11434
+ollama_backend: mlx
+max_loaded_models: 1
+litellm_config_path: ""
+litellm_service_name: ""
+skills_repo_path: ""
+coder_route: orca-local-coder
+verifier_route: orca-local-verifier
+coder_model: qwen3.6:35b-a3b
+verifier_model: gemma4:12b

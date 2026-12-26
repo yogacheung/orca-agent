@@ -8,7 +8,15 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from dataclasses import asdict
+
 from orca.budget import audit_workspace_budget
+from orca.config import (
+    LocalSettings,
+    detect_default_local_settings,
+    load_local_settings,
+    write_local_settings,
+)
 from orca.mcp_server import OrcaMCPServer
 from orca.runner import dispatch_local_worker
 from orca.task_queue import ensure_ops_dirs, list_tasks
@@ -34,6 +42,7 @@ def init_project(target_dir: Path, project_name: str, template_root: Path) -> di
         (".agents/rules/routing-policy.md", ".agents/rules/routing-policy.md"),
         (".agents/rules/safety-guardrails.md", ".agents/rules/safety-guardrails.md"),
         ("config/toolbox.default.yaml", "config/toolbox.yaml"),
+        ("config/local.example.yaml", "config/local.example.yaml"),
         ("agents/orca-coder.md", "agents/orca-coder.md"),
         ("agents/orca-verifier.md", "agents/orca-verifier.md"),
     ]
@@ -91,6 +100,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("target", help="Target project directory.")
     p_init.add_argument("--name", default=None, help="Project name (defaults to directory name).")
 
+    p_setup = sub.add_parser("setup", help="Create gitignored config/local.yaml for this machine.")
+    p_setup.add_argument("--auto", action="store_true", help="Auto-detect host name and RAM.")
+    p_setup.add_argument("--host", default=None)
+    p_setup.add_argument("--ssh-alias", default=None)
+    p_setup.add_argument("--ram-gb", type=int, default=None)
+    p_setup.add_argument("--litellm-url", default=None)
+    p_setup.add_argument("--ollama-url", default=None)
+    p_setup.add_argument("--coder-model", default=None)
+    p_setup.add_argument("--verifier-model", default=None)
+    p_setup.add_argument("--litellm-config-path", default=None)
+    p_setup.add_argument("--skills-repo-path", default=None)
+    p_setup.add_argument("--force", action="store_true", help="Overwrite existing config/local.yaml.")
+
     sub.add_parser("budget", help="Audit Antigravity 20K customization budget and flat rules.")
     sub.add_parser("status", help="Show ops/ task queue counts and budget health.")
 
@@ -134,6 +156,28 @@ def main(argv: list[str] | None = None) -> int:
         target = Path(args.target)
         name = args.name or target.resolve().name
         res = init_project(target, name, template_root=workspace)
+    elif args.command == "setup":
+        cfg = detect_default_local_settings() if args.auto else load_local_settings(workspace)
+        if args.host is not None:
+            cfg.host = args.host
+        if args.ssh_alias is not None:
+            cfg.ssh_alias = args.ssh_alias
+        if args.ram_gb is not None:
+            cfg.unified_memory_gb = args.ram_gb
+        if args.litellm_url is not None:
+            cfg.litellm_url = args.litellm_url
+        if args.ollama_url is not None:
+            cfg.ollama_url = args.ollama_url
+        if args.coder_model is not None:
+            cfg.coder_model = args.coder_model
+        if args.verifier_model is not None:
+            cfg.verifier_model = args.verifier_model
+        if args.litellm_config_path is not None:
+            cfg.litellm_config_path = args.litellm_config_path
+        if args.skills_repo_path is not None:
+            cfg.skills_repo_path = args.skills_repo_path
+        written = write_local_settings(workspace, cfg, overwrite=args.force)
+        res = {"created": str(written.relative_to(workspace)), "gitignored": True, "settings": asdict(cfg)}
     elif args.command == "budget":
         server = OrcaMCPServer(workspace)
         rep = audit_workspace_budget(workspace, mcp_schemas=server.enabled_schemas())

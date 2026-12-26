@@ -11,7 +11,12 @@ venv/
 .ruff_cache/
 .mypy_cache/
 
-# Orca local runtime & training artifacts
+# Orca local-only personal settings, runtime & training artifacts
+config/local.yaml
+config/local.*.yaml
+!config/local.example.yaml
+config/litellm-local.yaml
+LOCAL_SETUP.md
 traces/
 .worktrees/
 adapters/

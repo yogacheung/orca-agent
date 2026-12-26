@@ -158,6 +158,25 @@ class TestOrcaCore(unittest.TestCase):
             self.assertTrue(res["dry_run"])
             self.assertEqual(res["estimated_params_b"], 12.0)
 
+    def test_local_settings_setup_and_override(self) -> None:
+        from orca.config import LocalSettings, load_local_settings, write_local_settings
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            custom = LocalSettings(
+                host="dev-box.local",
+                unified_memory_gb=64,
+                coder_route="custom-coder",
+            )
+            written = write_local_settings(tmp_path, custom)
+            self.assertTrue(written.is_file())
+
+            loaded = load_local_settings(tmp_path)
+            self.assertEqual(loaded.host, "dev-box.local")
+            self.assertEqual(loaded.unified_memory_gb, 64)
+            self.assertEqual(loaded.max_local_lora_params_b(), 35.0)
+            self.assertEqual(loaded.coder_route, "custom-coder")
+
 
 if __name__ == "__main__":
     unittest.main()

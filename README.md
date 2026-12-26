@@ -9,25 +9,29 @@ Hybrid cloud-local multi-agent framework for **Google Antigravity IDE** and **Ap
 - **3-Tier Local Customization:**
   1. **Tier 1 (`Trace2Skill`):** `orca distill` compiles verified lessons into `.agents/skills/*/SKILL.md` (instant, zero weight risk).
   2. **Tier 2 (`Modelfile`):** `orca build-modelfiles` generates project-tuned Ollama personas (`num_ctx 32768`).
-  3. **Tier 3 (MLX LoRA):** `orca build-dataset` + `orca train` runs stagnation-filtered 4-bit MLX QLoRA safely on 32GB unified memory (auto-unloads Ollama first, eval-gated via `evals/smoke_suite.jsonl`).
+  3. **Tier 3 (MLX LoRA):** `orca build-dataset` + `orca train` runs stagnation-filtered 4-bit MLX QLoRA safely based on your machine's unified memory (auto-unloads Ollama first, eval-gated via `evals/smoke_suite.jsonl`).
 
 ## Quick Start
 
 ```bash
-# 1. Verify Antigravity 20K customization budget & flat rules
+# 1. Generate your local-only machine config (gitignored: config/local.yaml)
+#    Or ask your AI agent in Antigravity IDE to run this for you:
+PYTHONPATH=src python3 -m orca.cli setup --auto
+#    (Alternatively copy config/local.example.yaml -> config/local.yaml and edit)
+
+# 2. Verify Antigravity 20K customization budget & flat rules
 PYTHONPATH=src python3 -m orca.cli budget
 
-# 2. Scaffold a new project with minimum agents & toolbox
+# 3. Scaffold a new project with minimum agents & toolbox
 PYTHONPATH=src python3 -m orca.cli init ../my-new-project --name my-new-project
 
-# 3. Merge LiteLLM routes into your local LiteLLM config.yaml
-#    (see config/litellm-orca-routes.yaml)
+# 4. Merge config/litellm-orca-routes.yaml into your local LiteLLM config.yaml
 
-# 4. Dispatch & verify a backlog task locally (add --dry-run to preview)
+# 5. Dispatch & verify a backlog task locally (add --dry-run to preview)
 PYTHONPATH=src python3 -m orca.cli dispatch T-001 --dry-run
 PYTHONPATH=src python3 -m orca.cli verify T-001 --dry-run
 
-# 5. Tier 1 Trace2Skill distillation & Tier 3 MLX LoRA dry-run
+# 6. Tier 1 Trace2Skill distillation & Tier 3 MLX LoRA dry-run
 PYTHONPATH=src python3 -m orca.cli distill --skill orca-delegate --dry-run
 PYTHONPATH=src python3 -m orca.cli train --base mlx-community/gemma-4-12b-it-4bit --dry-run
 ```
